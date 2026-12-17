@@ -1,0 +1,63 @@
+
+This file lists modules PyInstaller was not able to find. This does not
+necessarily mean these modules are required for running your program. Both
+Python's standard library and 3rd-party Python packages often conditionally
+import optional modules, some of which may be available only on certain
+platforms.
+
+Types of import:
+* top-level: imported at the top-level - look at these first
+* conditional: imported within an if-statement
+* delayed: imported within a function
+* optional: imported within a try-except-statement
+
+IMPORTANT: Do NOT post this list to the issue-tracker. Use it as a basis for
+            tracking down the missing module yourself. Thanks!
+
+missing module named pwd - imported by shutil (delayed, optional), tarfile (optional), pathlib (optional), netrc (delayed, optional), posixpath (delayed, conditional, optional), subprocess (delayed, conditional, optional)
+missing module named grp - imported by shutil (delayed, optional), tarfile (optional), pathlib (optional), subprocess (delayed, conditional, optional)
+missing module named 'collections.abc' - imported by selectors (top-level), http.client (top-level), traceback (top-level), importlib.resources.readers (top-level), importlib.resources.abc (top-level), logging (top-level), importlib.metadata (top-level), importlib.metadata._meta (top-level), importlib.metadata._functools (top-level), inspect (top-level), tracemalloc (top-level), _colorize (top-level), typing (top-level), configparser (top-level), can.typechecking (top-level), typing_extensions (top-level), asyncio.base_events (top-level), multiprocessing.managers (top-level), asyncio.coroutines (top-level), can.util (top-level), can.bit_timing (top-level), can.exceptions (top-level), can.broadcastmanager (top-level), can.bus (top-level), can.interface (top-level), can.io.asc (top-level), can.io.generic (top-level), can.listener (top-level), can.io.blf (top-level), can.io.canutils (top-level), can.io.csv (top-level), can.io.mf4 (top-level), sqlite3.dbapi2 (top-level), can.io.sqlite (top-level), can.io.trc (top-level), can.io.player (top-level), can.notifier (top-level), can.cli (top-level), can.interfaces.canalystii (top-level), can.interfaces.cantact (top-level), can.interfaces.ixxat.canlib (top-level), can.interfaces.ixxat.canlib_vcinpl (top-level), can.interfaces.ixxat.canlib_vcinpl2 (top-level), packaging.version (top-level), can.interfaces.serial.serial_can (top-level), can.interfaces.socketcan.socketcan (top-level), xml.etree.ElementTree (top-level), can.interfaces.vector.canlib (top-level), can.player (conditional)
+missing module named _posixsubprocess - imported by subprocess (conditional), multiprocessing.util (delayed)
+missing module named fcntl - imported by pathlib._os (optional), subprocess (optional), can.interfaces.udp_multicast.bus (conditional)
+missing module named posix - imported by os (conditional, optional), shutil (conditional), importlib._bootstrap_external (conditional), pathlib._os (optional), posixpath (optional)
+missing module named resource - imported by posix (top-level)
+missing module named _frozen_importlib_external - imported by importlib._bootstrap (delayed), importlib (optional), importlib.abc (optional), zipimport (top-level)
+excluded module named _frozen_importlib - imported by importlib (optional), importlib.abc (optional), zipimport (top-level)
+missing module named _posixshmem - imported by multiprocessing.resource_tracker (conditional), multiprocessing.shared_memory (conditional)
+missing module named _scproxy - imported by urllib.request (conditional)
+missing module named multiprocessing.BufferTooShort - imported by multiprocessing (top-level), multiprocessing.connection (top-level)
+missing module named multiprocessing.AuthenticationError - imported by multiprocessing (top-level), multiprocessing.forkserver (top-level), multiprocessing.connection (top-level)
+missing module named multiprocessing.get_context - imported by multiprocessing (top-level), multiprocessing.pool (top-level), multiprocessing.managers (top-level), multiprocessing.sharedctypes (top-level)
+missing module named multiprocessing.TimeoutError - imported by multiprocessing (top-level), multiprocessing.pool (top-level)
+missing module named multiprocessing.set_start_method - imported by multiprocessing (top-level), multiprocessing.spawn (top-level)
+missing module named multiprocessing.get_start_method - imported by multiprocessing (top-level), multiprocessing.spawn (top-level)
+missing module named pyimod02_importers - imported by D:\Repository\Instr_Driver\CAN\.venv\Lib\site-packages\PyInstaller\hooks\rthooks\pyi_rth_pkgutil.py (delayed)
+missing module named _curses - imported by curses (top-level), curses.has_key (top-level)
+missing module named vms_lib - imported by platform (delayed, optional)
+missing module named pkg_resources - imported by wrapt.importer (delayed, optional)
+missing module named wrapt._wrappers - imported by wrapt.__wrapt__ (conditional, optional)
+missing module named readline - imported by code (delayed, conditional, optional), sqlite3._completer (delayed, optional)
+missing module named 'asammdf.mdf' - imported by can.io.mf4 (optional)
+missing module named 'asammdf.blocks' - imported by can.io.mf4 (optional)
+missing module named numpy - imported by can.io.mf4 (optional)
+missing module named asammdf - imported by can.io.mf4 (optional)
+missing module named _typeshed - imported by can.io.generic (conditional)
+missing module named msgpack - imported by can.interfaces.udp_multicast.utils (optional)
+missing module named serial - imported by can.interfaces.robotell (optional), can.interfaces.seeedstudio.seeedstudio (optional), can.interfaces.slcan (optional)
+missing module named 'serial.tools' - imported by can.interfaces.serial.serial_can (optional)
+missing module named uptime - imported by can.interfaces.pcan.pcan (optional)
+missing module named 'nixnet.types' - imported by can.interfaces.nixnet (optional)
+missing module named 'nixnet.system' - imported by can.interfaces.nixnet (optional)
+missing module named 'nixnet.constants' - imported by can.interfaces.nixnet (optional)
+missing module named nixnet - imported by can.interfaces.nixnet (optional)
+missing module named filelock - imported by can.interfaces.ics_neovi.neovi_bus (optional)
+missing module named ics - imported by can.interfaces.ics_neovi.neovi_bus (optional)
+missing module named 'gs_usb.gs_usb_frame' - imported by can.interfaces.gs_usb (top-level)
+missing module named 'gs_usb.gs_usb' - imported by can.interfaces.gs_usb (top-level)
+missing module named gs_usb - imported by can.interfaces.gs_usb (top-level)
+missing module named usb - imported by can.interfaces.gs_usb (top-level)
+missing module named cantact - imported by can.interfaces.cantact (optional)
+missing module named canalystii - imported by can.interfaces.canalystii (top-level)
+missing module named win32event - imported by can.broadcastmanager (delayed)
+missing module named pywintypes - imported by can.broadcastmanager (delayed)
+missing module named _missing_stdlib_info - imported by traceback (optional)

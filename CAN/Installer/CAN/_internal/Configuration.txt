@@ -1,0 +1,29 @@
+[CAN]
+interface = virtual
+channel = virtual1
+bitrate = 500000
+can fd = False
+data bitrate = 2000000
+receive own messages = False
+local loopback = False
+receive error frames = False
+receive filters = 
+receive timeout = 0.2
+
+[Transmit]
+can id = 0x123
+extended id = False
+can fd frame = False
+bit rate switch = False
+remote frame = False
+payload hex = DE AD BE EF
+periodic = False
+interval seconds = 1.0
+
+[Monitor]
+maximum rows = 1000
+auto scroll = True
+show transmitted = True
+show received = True
+show error frames = True
+
