@@ -1,0 +1,45 @@
+[Models]
+Available = Agilent 3054A
+
+[Defaults]
+VISA Resource =
+Channel 1 = True
+Channel 2 = True
+Channel 3 = False
+Channel 4 = False
+Horizontal Time = 1E-3
+Vertical Scale = 1.0
+
+[Agilent 3054A]
+Peak-To-Peak = :MEASure:VPP? {channel}
+Maximum = :MEASure:VMAX? {channel}
+Minimum = :MEASure:VMIN? {channel}
+Period = :MEASure:PERiod? {channel}
+Frequency = :MEASure:FREQuency? {channel}
+Rise Time = :MEASure:RISetime? {channel}
+Fall Time = :MEASure:FALLtime? {channel}
+Average = :MEASure:VAVerage? {channel},CYCle
+Duty Cycle = :MEASure:DUTycycle? {channel}
+DC RMS = :MEASure:VRMS? {channel},DCYCle
+AC RMS = :MEASure:VRMS? {channel},ACYCle
+
+[Agilent 3054A Configuration]
+Reset = :*RST
+Clear Status = :*CLS
+Identification = :*IDN?
+Autoscale = :AUToscale
+Run = :RUN
+Stop = :STOP
+Single = :SINGle
+Acquisition Normal = :ACQuire:TYPE NORMal
+Acquisition High Resolution = :ACQuire:TYPE HRESolution
+Time Range = :TIMebase:RANGe {value}
+Channel Display = :CHANnel{channel}:DISPlay {value}
+Channel Scale = :CHANnel{channel}:SCALe {value}
+Channel Coupling = :CHANnel{channel}:COUPling {value}
+Channel Offset = :CHANnel{channel}:OFFSet {value}
+Waveform Source = :WAVeform:SOURce {channel}
+Waveform Format = :WAVeform:FORMat ASCii
+Waveform Points Mode = :WAVeform:POINts:MODE NORMal
+Waveform Preamble = :WAVeform:PREamble?
+Waveform Data = :WAVeform:DATA?
