@@ -1,0 +1,23 @@
+[Connection]
+IP Address = 127.0.0.1
+Port = 5000
+Timeout = 5.0
+
+[Packet]
+Prefix = SSPDP1
+Terminator = \x03
+
+[Transmit]
+Payload HEX = AA
+Description = Status Request
+Interval Seconds = 1.0
+
+[Monitor]
+Maximum Rows = 10000
+Auto Scroll = True
+
+[Commands]
+AA = Status Request
+BB = Reset Request
+CC = Configuration Read
+
