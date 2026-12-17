@@ -1,6 +1,7 @@
 import configparser
 import queue
 import threading
+import sys
 import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
@@ -11,7 +12,10 @@ except ImportError:
     pyvisa = None
 
 
-CONFIG_PATH = Path(__file__).with_name("Configuration.txt")
+if getattr(sys, "frozen", False):
+    CONFIG_PATH = Path(sys.executable).with_name("Configuration.txt")
+else:
+    CONFIG_PATH = Path(__file__).with_name("Configuration.txt")
 
 
 class DMMController:
