@@ -1,0 +1,54 @@
+[Models]
+Available = Agilent 33210A
+
+[Defaults]
+VISA Resource =
+Shape = Sine
+Frequency = 1000
+Amplitude = 1.0
+DC Offset = 0.0
+Sweep Start = 100
+Sweep Stop = 10000
+Sweep Time = 1.0
+Sweep Spacing = LIN
+
+[Agilent 33210A]
+Identification = *IDN?
+Reset = *RST
+Clear Status = *CLS
+Self Test = *TST?
+Error Queue = SYST:ERR?
+Output State = OUTP:STAT?
+Stored Arbitrary Names = DATA:CAT?
+Waveform Frequency = FREQ?
+Waveform Amplitude = VOLT?
+DC Offset = VOLT:OFFS?
+Output Termination = OUTP:LOAD?
+Trigger Source = TRIG:SOUR?
+
+[Agilent 33210A Configuration]
+Reset = *RST
+Clear Status = *CLS
+Shape Sine = FUNC:SHAP SIN
+Shape Square = FUNC:SHAP SQU
+Shape Ramp = FUNC:SHAP RAMP
+Shape Triangle = FUNC:SHAP TRI
+Shape Pulse = FUNC:SHAP PULS
+Shape Noise = FUNC:SHAP NOIS
+Shape Arbitrary = FUNC:SHAP USER
+Frequency = FREQ {value}
+Amplitude = VOLT {value} VPP
+DC Offset = VOLT:OFFS {value}
+Amplitude Unit = VOLT:UNIT VPP
+Output On = OUTP ON
+Output Off = OUTP OFF
+Load High Z = OUTP:LOAD INF
+Sweep Start = FREQ:STAR {value}
+Sweep Stop = FREQ:STOP {value}
+Sweep Spacing = SWE:SPAC {value}
+Sweep Time = SWE:TIME {value}
+Sweep On = SWE:STAT ON
+Sweep Off = SWE:STAT OFF
+Trigger Immediate = TRIG:SOUR IMM
+Arbitrary Select Volatile = FUNC:USER VOLATILE
+Arbitrary Data = DATA VOLATILE,{value}
