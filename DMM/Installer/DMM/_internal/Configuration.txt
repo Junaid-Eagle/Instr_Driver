@@ -1,0 +1,17 @@
+[Models]
+Available = Keithley DMM6500
+
+[Keithley DMM6500]
+Reset = *RST
+Clear Status = *CLS
+Identification = *IDN?
+DC Voltage = MEAS:VOLT:DC?
+AC Voltage = MEAS:VOLT:AC?
+DC Current = MEAS:CURR:DC?
+AC Current = MEAS:CURR:AC?
+Resistance = MEAS:RES?
+Four-Wire Resistance = MEAS:FRES?
+Frequency = MEAS:FREQ?
+Period = MEAS:PER?
+Temperature = MEAS:TEMP?
+Continuity = SYST:BEEP:STAT OFF
