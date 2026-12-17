@@ -1,0 +1,27 @@
+[Defaults]
+Models = BK Precision
+COM Port =
+Baud Rate = 9600
+Data Bits = 8
+Parity = N
+Stop Bits = 1
+Timeout = 1.0
+Monitor Interval = 1.0
+Write Termination = \r\n
+Read Termination = \r\n
+Voltage = 12.0
+Current Limit = 1.0
+OVP = 13.2
+OCP = 1.1
+
+[BK Precision]
+Identification = *IDN?
+Set Voltage = VOUT1:{value}
+Set Current Limit = IOUT1:{value}
+Set OVP = OVP1:{value}
+Set OCP = OCP1:{value}
+Output On = OUT1
+Output Off = OUT0
+Actual Voltage = VOUT1?
+Actual Current = IOUT1?
+Actual Power = POUT1?
