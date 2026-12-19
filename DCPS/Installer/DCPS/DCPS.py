@@ -1,4 +1,5 @@
 import configparser
+import logging
 import queue
 import re
 import sys
@@ -9,11 +10,9 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 try:
-    import serial
-    from serial.tools import list_ports
+    import pyvisa
 except ImportError:
-    serial = None
-    list_ports = None
+    pyvisa = None
 
 
 if getattr(sys, "frozen", False):
@@ -23,11 +22,11 @@ else:
 
 
 class DCPSController:
-    """Thread-safe serial wrapper for a BK Precision DC power supply."""
+    """Thread-safe VISA wrapper for a BK Precision DC power supply."""
 
     def __init__(
         self,
-        port,
+        resource_name,
         baudrate=9600,
         bytesize=8,
         parity="N",
@@ -37,7 +36,7 @@ class DCPSController:
         read_termination="\r\n",
         commands=None,
     ):
-        self.port = port
+        self.resource_name = resource_name
         self.baudrate = int(baudrate)
         self.bytesize = int(bytesize)
         self.parity = parity
@@ -46,66 +45,73 @@ class DCPSController:
         self.write_termination = write_termination
         self.read_termination = read_termination
         self.commands = commands or {}
-        self.serial = None
+        self.resource_manager = None
+        self.resource = None
         self.lock = threading.Lock()
 
     def connect(self):
-        if serial is None:
-            raise RuntimeError("PySerial is not installed. Install it with: pip install pyserial")
+        if pyvisa is None:
+            raise RuntimeError("PyVISA is not installed. Install it with: pip install pyvisa pyvisa-py")
         with self.lock:
-            if self.serial is not None:
-                self.serial.close()
-            self.serial = serial.Serial(
-                port=self.port,
-                baudrate=self.baudrate,
-                bytesize=self.bytesize,
-                parity=self.parity,
-                stopbits=self.stopbits,
-                timeout=self.timeout,
-                write_timeout=self.timeout,
-            )
-            self.serial.reset_input_buffer()
-            self.serial.reset_output_buffer()
+            if self.resource is not None:
+                self.resource.close()
+            if self.resource_manager is None:
+                self.resource_manager = pyvisa.ResourceManager()
+            self.resource = self.resource_manager.open_resource(self.resource_name)
+            self.resource.timeout = max(1, int(self.timeout * 1000))
+            self.resource.write_termination = self.write_termination
+            self.resource.read_termination = self.read_termination
+            if str(self.resource_name).upper().startswith("ASRL"):
+                self.resource.baud_rate = self.baudrate
+                self.resource.data_bits = self.bytesize
+                if hasattr(self.resource, "parity"):
+                    from pyvisa.constants import Parity
+                    parity_map = {
+                        "N": Parity.none,
+                        "E": Parity.even,
+                        "O": Parity.odd,
+                        "M": Parity.mark,
+                        "S": Parity.space,
+                    }
+                    self.resource.parity = parity_map.get(self.parity.upper(), Parity.none)
+                if hasattr(self.resource, "stop_bits"):
+                    from pyvisa.constants import StopBits
+                    stop_map = {
+                        1.0: StopBits.one,
+                        1.5: StopBits.one_and_a_half,
+                        2.0: StopBits.two,
+                    }
+                    self.resource.stop_bits = stop_map.get(self.stopbits, StopBits.one)
         return self.query_template("Identification")
 
     def disconnect(self):
         with self.lock:
-            if self.serial is not None:
+            if self.resource is not None:
                 try:
-                    self.serial.close()
+                    self.resource.close()
                 except Exception:
                     pass
-                self.serial = None
+                self.resource = None
 
     def write(self, command):
-        if self.serial is None:
+        if self.resource is None:
             raise RuntimeError("Instrument is not connected")
         command = command.strip()
         if not command:
             raise ValueError("Instrument command is empty")
-        payload = (command + self.write_termination).encode("ascii")
         with self.lock:
-            self.serial.write(payload)
-            self.serial.flush()
+            self.resource.write(command)
         return "OK"
 
     def query(self, command):
-        if self.serial is None:
+        if self.resource is None:
             raise RuntimeError("Instrument is not connected")
         command = command.strip()
         if not command:
             raise ValueError("Instrument command is empty")
         with self.lock:
-            self.serial.reset_input_buffer()
-            payload = (command + self.write_termination).encode("ascii")
-            self.serial.write(payload)
-            self.serial.flush()
-            if self.read_termination:
-                terminator = self.read_termination.encode("ascii")
-                response = self.serial.read_until(terminator)
-            else:
-                response = self.serial.read(64)
-        return response.decode("ascii", errors="replace").strip()
+            response = self.resource.query(command)
+        return response.strip()
 
     def template(self, name, value=None):
         template = self.commands.get(name)
@@ -149,6 +155,11 @@ class DCPSController:
     def output_off(self):
         return self.execute_template("Output Off")
 
+    def reset_instrument(self):
+        clear_result = self.execute_template("Clear Error")
+        reset_result = self.execute_template("Reset Instrument")
+        return f"{clear_result}; {reset_result}"
+
     def read_measurements(self):
         voltage = self.parse_float(self.query_template("Actual Voltage"))
         current = self.parse_float(self.query_template("Actual Current"))
@@ -176,10 +187,33 @@ class DCPSApplication(tk.Tk):
         self.models = {}
         self.commands = {}
 
+        self.error_log_path = CONFIG_PATH.with_name("DCPS_Error.log")
+        self.setup_error_logging()
         self.load_configuration()
         self.build_ui()
-        self.refresh_ports()
+        self.refresh_resources()
         self.after(100, self.process_events)
+
+    def setup_error_logging(self):
+        self.error_logger = logging.getLogger("DCPSError")
+        self.error_logger.setLevel(logging.ERROR)
+        self.error_logger.propagate = False
+        if not any(
+            isinstance(handler, logging.FileHandler)
+            and getattr(handler, "baseFilename", "") == str(self.error_log_path)
+            for handler in self.error_logger.handlers
+        ):
+            handler = logging.FileHandler(self.error_log_path, encoding="utf-8")
+            handler.setFormatter(
+                logging.Formatter(
+                    "[%(asctime)s] %(levelname)s: %(message)s",
+                    datefmt="%Y-%m-%d %H:%M:%S",
+                )
+            )
+            self.error_logger.addHandler(handler)
+
+    def log_error(self, message):
+        self.error_logger.error(str(message).strip())
 
     def load_configuration(self):
         parser = configparser.ConfigParser(interpolation=None)
@@ -202,7 +236,7 @@ class DCPSApplication(tk.Tk):
             else [section for section in parser.sections() if section != "Defaults"]
         )
         self.models = {name: name for name in model_names}
-        self.port_var = tk.StringVar(value=default("COM Port", ""))
+        self.resource_var = tk.StringVar(value=default("VISA Resource", ""))
         self.baud_var = tk.IntVar(value=int(default("Baud Rate", "9600")))
         self.data_bits_var = tk.IntVar(value=int(default("Data Bits", "8")))
         self.parity_var = tk.StringVar(value=default("Parity", "N"))
@@ -230,9 +264,9 @@ class DCPSApplication(tk.Tk):
                      values=list(self.models), width=24).grid(
                          row=0, column=1, padx=(6, 16), pady=4
                      )
-        ttk.Label(comm, text="COM Port").grid(row=0, column=2, sticky="w")
-        self.port_combo = ttk.Combobox(comm, textvariable=self.port_var, width=16)
-        self.port_combo.grid(row=0, column=3, padx=(6, 16), pady=4)
+        ttk.Label(comm, text="VISA Resource").grid(row=0, column=2, sticky="w")
+        self.resource_combo = ttk.Combobox(comm, textvariable=self.resource_var, width=32)
+        self.resource_combo.grid(row=0, column=3, padx=(6, 16), pady=4)
         ttk.Label(comm, text="Baud").grid(row=0, column=4, sticky="w")
         ttk.Spinbox(comm, from_=300, to=921600, increment=100,
                     textvariable=self.baud_var, width=10).grid(
@@ -262,7 +296,7 @@ class DCPSApplication(tk.Tk):
                     textvariable=self.monitor_interval_var, width=8).grid(
                         row=1, column=7, padx=(6, 16), pady=4
                     )
-        ttk.Button(comm, text="Refresh Ports", command=self.refresh_ports).grid(
+        ttk.Button(comm, text="Refresh Resources", command=self.refresh_resources).grid(
             row=2, column=0, pady=(8, 0)
         )
         self.connect_button = ttk.Button(comm, text="Connect", command=self.connect_instrument)
@@ -278,20 +312,26 @@ class DCPSApplication(tk.Tk):
         settings = ttk.LabelFrame(left, text="Supply Settings", padding=10)
         settings.pack(fill="x")
         field_specs = (
-            ("Voltage (V)", self.voltage_var, 0, 1000),
-            ("Current Limit (A)", self.current_var, 0, 100),
-            ("OVP (V)", self.ovp_var, 0, 1000),
-            ("OCP (A)", self.ocp_var, 0, 100),
+            ("Voltage (V)", self.voltage_var, 0, 1000, "voltage", "Set Voltage"),
+            ("Current Limit (A)", self.current_var, 0, 100, "current", "Set Current"),
+            ("OVP (V)", self.ovp_var, 0, 1000, "ovp", "Set OVP"),
+            ("OCP (A)", self.ocp_var, 0, 100, "ocp", "Set OCP"),
         )
-        for row, (label, variable, minimum, maximum) in enumerate(field_specs):
+        for row, (label, variable, minimum, maximum, operation, button_text) in enumerate(field_specs):
             ttk.Label(settings, text=label).grid(row=row, column=0, sticky="w", pady=5)
             ttk.Spinbox(settings, from_=minimum, to=maximum, increment=0.1,
                         textvariable=variable, width=12).grid(row=row, column=1, padx=(8, 0), pady=5)
+            ttk.Button(
+                settings,
+                text=button_text,
+                command=lambda op=operation, var=variable: self.apply_setting(op, var.get()),
+            ).grid(row=row, column=2, padx=(8, 0), pady=5)
         apply_row = ttk.Frame(settings)
-        apply_row.grid(row=len(field_specs), column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        apply_row.grid(row=len(field_specs), column=0, columnspan=3, sticky="ew", pady=(10, 0))
         ttk.Button(apply_row, text="Apply All", command=self.apply_all).pack(side="left")
         ttk.Button(apply_row, text="Output ON", command=self.output_on).pack(side="left", padx=(8, 0))
         ttk.Button(apply_row, text="Output OFF", command=self.output_off).pack(side="left", padx=(8, 0))
+        ttk.Button(apply_row, text="Reset Instrument", command=self.reset_instrument_action).pack(side="left", padx=(8, 0))
 
         log_frame = ttk.LabelFrame(left, text="Command Log", padding=8)
         log_frame.pack(fill="both", expand=True, pady=(10, 0))
@@ -331,11 +371,16 @@ class DCPSApplication(tk.Tk):
         self.status_var = tk.StringVar(value="Disconnected")
         ttk.Label(status_frame, textvariable=self.status_var).pack(side="left", padx=(6, 0))
 
-    def refresh_ports(self):
-        ports = [port.device for port in list_ports.comports()] if list_ports is not None else []
-        self.port_combo["values"] = ports
-        if ports and not self.port_var.get():
-            self.port_var.set(ports[0])
+    def refresh_resources(self):
+        resources = []
+        if pyvisa is not None:
+            try:
+                resources = list(pyvisa.ResourceManager().list_resources())
+            except Exception as exc:
+                self.status_var.set(f"VISA scan failed: {exc}")
+        self.resource_combo["values"] = resources
+        if resources:
+            self.resource_combo.set(resources[0])
 
     def append_output(self, text):
         self.output_text.configure(state="normal")
@@ -345,7 +390,7 @@ class DCPSApplication(tk.Tk):
 
     def make_controller(self):
         return DCPSController(
-            port=self.port_var.get().strip(),
+            resource_name=self.resource_var.get().strip(),
             baudrate=self.baud_var.get(),
             bytesize=self.data_bits_var.get(),
             parity=self.parity_var.get(),
@@ -366,8 +411,8 @@ class DCPSApplication(tk.Tk):
             self.status_var.set("Disconnected")
             self.append_output("Disconnected")
             return
-        if not self.port_var.get().strip():
-            messagebox.showwarning("No COM Port", "Select or enter a COM port.")
+        if not self.resource_var.get().strip():
+            messagebox.showwarning("No Resource", "Select or enter a VISA resource.")
             return
         self.status_var.set("Connecting...")
         threading.Thread(target=self.connect_worker, daemon=True).start()
@@ -379,7 +424,7 @@ class DCPSApplication(tk.Tk):
             self.controller = controller
             self.events.put(("connected", identity))
         except Exception as exc:
-            self.events.put(("error", str(exc)))
+            self.events.put(("error", f"Connection failed: {exc}"))
 
     def run_worker(self, operation, value=None):
         if self.worker_busy:
@@ -394,17 +439,31 @@ class DCPSApplication(tk.Tk):
             return
         try:
             if operation == "voltage":
-                result = self.controller.set_voltage(value)
+                try:
+                    result = self.controller.set_voltage(value)
+                except Exception as exc:
+                    raise RuntimeError(f"Failed to apply voltage {value} V: {exc}") from exc
             elif operation == "current":
-                result = self.controller.set_current_limit(value)
+                try:
+                    result = self.controller.set_current_limit(value)
+                except Exception as exc:
+                    raise RuntimeError(f"Failed to apply current limit {value} A: {exc}") from exc
             elif operation == "ovp":
-                result = self.controller.set_ovp(value)
+                try:
+                    result = self.controller.set_ovp(value)
+                except Exception as exc:
+                    raise RuntimeError(f"Failed to apply OVP {value} V: {exc}") from exc
             elif operation == "ocp":
-                result = self.controller.set_ocp(value)
+                try:
+                    result = self.controller.set_ocp(value)
+                except Exception as exc:
+                    raise RuntimeError(f"Failed to apply OCP {value} A: {exc}") from exc
             elif operation == "on":
                 result = self.controller.output_on()
             elif operation == "off":
                 result = self.controller.output_off()
+            elif operation == "reset":
+                result = self.controller.reset_instrument()
             else:
                 raise ValueError(f"Unknown operation: {operation}")
             self.events.put(("operation_success", operation, result))
@@ -427,17 +486,34 @@ class DCPSApplication(tk.Tk):
         self.worker_busy = True
         threading.Thread(target=self.apply_all_worker, args=(operations,), daemon=True).start()
 
+    def apply_setting(self, operation, value):
+        if self.controller is None:
+            messagebox.showwarning("Not Connected", "Connect to the supply first.")
+            return
+        self.run_worker(operation, value)
+
     def apply_all_worker(self, operations):
         try:
             for operation, value in operations:
-                if operation == "voltage":
-                    result = self.controller.set_voltage(value)
-                elif operation == "current":
-                    result = self.controller.set_current_limit(value)
-                elif operation == "ovp":
-                    result = self.controller.set_ovp(value)
-                else:
-                    result = self.controller.set_ocp(value)
+                try:
+                    if operation == "voltage":
+                        result = self.controller.set_voltage(value)
+                    elif operation == "current":
+                        result = self.controller.set_current_limit(value)
+                    elif operation == "ovp":
+                        result = self.controller.set_ovp(value)
+                    else:
+                        result = self.controller.set_ocp(value)
+                except Exception as exc:
+                    labels = {
+                        "voltage": f"voltage {value} V",
+                        "current": f"current limit {value} A",
+                        "ovp": f"OVP {value} V",
+                        "ocp": f"OCP {value} A",
+                    }
+                    raise RuntimeError(
+                        f"Failed to apply {labels[operation]}: {exc}"
+                    ) from exc
                 self.events.put(("operation_success", operation, result))
             self.events.put(("worker_complete",))
         except Exception as exc:
@@ -448,6 +524,12 @@ class DCPSApplication(tk.Tk):
 
     def output_off(self):
         self.run_worker("off")
+
+    def reset_instrument_action(self):
+        if self.controller is None:
+            messagebox.showwarning("Not Connected", "Connect to the supply first.")
+            return
+        self.run_worker("reset")
 
     def toggle_monitor(self):
         if self.controller is None:
@@ -492,8 +574,10 @@ class DCPSApplication(tk.Tk):
                     self.status_var.set("Connected")
                     self.append_output(f"Connected: {event[1]}")
                 elif kind == "error":
+                    message = event[1]
+                    self.log_error(message)
                     self.status_var.set("Communication Error")
-                    self.append_output(f"ERROR: {event[1]}")
+                    self.append_output(f"ERROR: {message}")
                     self.worker_busy = False
                 elif kind == "operation_success":
                     self.status_var.set("Operation Successful")
@@ -509,8 +593,10 @@ class DCPSApplication(tk.Tk):
                     self.actual_power_var.set(f"{power:.3f} W")
                     self.status_var.set("Monitoring")
                 elif kind == "monitor_error":
+                    message = event[1]
+                    self.log_error(f"Monitor communication error: {message}")
                     self.status_var.set("Monitor Communication Error")
-                    self.append_output(f"MONITOR ERROR: {event[1]}")
+                    self.append_output(f"MONITOR ERROR: {message}")
         except queue.Empty:
             pass
         self.after(100, self.process_events)
